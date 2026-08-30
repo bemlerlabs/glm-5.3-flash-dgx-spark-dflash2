@@ -120,25 +120,4 @@ docker run -d --name glm-service --restart always \
 
 ---
 
-## 🤖 Hermes Agent Configuration (`~/.hermes/config.yaml`)
 
-```yaml
-model:
-  default: glm-5.3-flash
-  provider: custom_openai
-  base_url: http://<DGX_SPARK_IP>:8000/v1
-  api_key: local
-  temperature: 1.0
-  max_model_len: 65536
-  extra_body:
-    chat_template_kwargs:
-      reasoning_effort: max
-```
-
----
-
-## 📜 Citation & Credits
-* **GLM-5.3-Flash:** Z.ai / Zhipu AI
-* **DFlash2 Speculative Model:** IncoAI (`incoai/GLM-5.3-Flash-DFlash2`)
-* **Unsloth AI:** `llama.cpp` `glm5next` architecture implementation
-* **DGX Spark Recipe:** Mimitech AI
