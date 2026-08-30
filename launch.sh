@@ -21,7 +21,7 @@ UBATCH_SIZE="${UBATCH_SIZE:-1024}"
 DRAFT_N_MAX="${DRAFT_N_MAX:-6}"
 
 echo "===================================================================="
-echo "🚀 Bemler Labs: GLM-5.3-Flash + DFlash2 DGX Spark Serving Engine"
+echo "GLM-5.3-Flash + DFlash2 Serving Engine"
 echo "===================================================================="
 echo "Model Path:     ${MODEL_PATH}"
 echo "Draft Path:     ${DRAFT_PATH}"

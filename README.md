@@ -1,60 +1,56 @@
-# 🚀 GLM-5.3-Flash on 1x NVIDIA DGX Spark (128GB) with DFlash2 Speculative Decoding
+# GLM-5.3-Flash on 1x NVIDIA DGX Spark (128GB) with DFlash2 Speculative Decoding
 
-> **The World-First Production Recipe for Serving GLM-5.3-Flash (320B MoE) at 23.5–28.6+ Tokens/sec on a SINGLE 128GB DGX Spark (Grace Blackwell GB10)!**
-> 
-> *Maintained by [Bemler Labs](https://github.com/bemlerlabs)*
+A straightforward recipe for serving **GLM-5.3-Flash (320B MoE)** on a **single 128GB NVIDIA DGX Spark (Grace Blackwell GB10)** using GGUF quantization, Q8 KV-cache, and DFlash2 speculative decoding.
 
 [![Hardware: NVIDIA DGX Spark](https://img.shields.io/badge/Hardware-NVIDIA%20DGX%20Spark%20(128GB)-76B900?logo=nvidia)](https://www.nvidia.com)
 [![Model: GLM-5.3-Flash](https://img.shields.io/badge/Model-GLM--5.3--Flash%20(320B%20MoE)-blue)](https://huggingface.co/zai-org/GLM-5.3-Flash)
 [![Draft Model: DFlash2](https://img.shields.io/badge/Draft-DFlash2%20(2.2GB)-orange)](https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2)
-[![Inference: llama.cpp / Unsloth](https://img.shields.io/badge/Engine-llama.cpp%20(glm5next)-brightgreen)](https://github.com/unslothai/llama.cpp)
+[![Inference: llama.cpp](https://img.shields.io/badge/Engine-llama.cpp%20(glm5next)-brightgreen)](https://github.com/unslothai/llama.cpp)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 ---
 
-## 🌟 The Breakthrough
+## Overview
 
-Until now, the community assumed that serving **GLM-5.3-Flash (320B total / 18B active MoE)** required a **2x DGX Spark cluster (256GB)**. Single-box deployments were either considered impossible due to OOM constraints or bottlenecked at ~14 tok/s.
+This repository provides a tested configuration to run GLM-5.3-Flash on a single 128GB DGX Spark. By pairing the base quantized weights with the DFlash2 draft model and an 8-bit KV-cache, inference throughput sits between **23.5 and 35 tok/s** while maintaining **~14GB of free RAM margin**.
 
-This recipe by **Bemler Labs** enables **23.5 to 28.6+ Tokens/second** on a **single 128GB DGX Spark** with **14–15 GiB of free safety margin** by combining:
-
-1. **Unsloth `glm5next` Native Architecture:** Compiled natively for NVIDIA Blackwell SM121a.
-2. **DFlash2 Block-Diffusion Speculative Decoding:** Predicts up to 6 draft tokens per forward pass.
-3. **Hybrid Speculative Pipeline:** Neural DFlash2 block drafting combined with N-gram prompt-lookup caching.
-4. **42%–60% Draft Acceptance Rate:** Emits an average of **3.52 to 4.58 tokens per forward pass**.
-5. **Q8 Quantized KV-Cache (`-ctk q8_0 -ctv q8_0`):** Halves memory bandwidth pressure while preserving 100% precision.
-6. **Longest Common Prefix (LCP) Prompt Caching:** Achieves sub-600ms TTFT on multi-turn conversations.
+### Key Components
+* **Base Model:** GLM-5.3-Flash (UD-IQ2_XXS, ~94.8GB).
+* **Draft Model:** IncoAI DFlash2 (2.2GB GGUF).
+* **Inference Runtime:** `llama.cpp` (`glm5next` branch) compiled for Blackwell SM121a.
+* **Context & Cache:** 64k context length (`-c 65536`) with 8-bit quantized KV-cache (`-ctk q8_0 -ctv q8_0`).
+* **Speculative Method:** DFlash block-diffusion (`--spec-type draft-dflash,ngram-mod`) with up to 6 draft tokens.
 
 ---
 
-## 📊 Benchmark Telemetry (Verified on Hardware)
+## Benchmark Telemetry
 
-| Metric | Baseline (Standard Decode) | **With DFlash2 + Hybrid Spec (This Recipe)** | Improvement |
-| :--- | :--- | :--- | :--- |
-| **Decode Throughput** | `14.51 tok/s` | **`23.54 – 28.62 Tokens / second`** 🚀🔥 | **+62% to +97% Speedup** |
-| **Latency per Token** | `68.90 ms` | **`34.94 – 43.21 ms / token`** ⚡ | Ultra-smooth streaming |
-| **Draft Acceptance Rate** | *N/A* | **`42.06% – 60.00%`** | Every 2nd token predicted ahead |
-| **Mean Draft Length** | `1.00` | **`3.52 – 4.58 tokens per pass`** | Multi-token emission |
-| **Time to First Token (TTFT)** | `1.03 s` | **`0.67 – 0.90 s (Sub-second)`** | Instant response |
-| **Memory Footprint** | `114.4 GiB` | **`105.0 GiB / 121.7 GiB`** | **14.0 – 16.7 GiB Free Headroom!** |
-| **GPU Utilization & Temp** | `96%` | **`96% @ 43.8 Watts (64°C)`** | Cool, stable & efficient |
+Observed performance metrics on a single 128GB DGX Spark:
+
+| Metric | Standard Decoding | With DFlash2 Speculative Decoding |
+| :--- | :--- | :--- |
+| **Decode Throughput** | `~14.5 tok/s` | **`23.5 – 34.9 tok/s`** |
+| **Latency per Token** | `~68.9 ms` | **`28.6 – 43.2 ms`** |
+| **Draft Acceptance Rate** | — | **`42% – 66%`** (~3.5 to 5.0 tokens / pass) |
+| **Time to First Token (TTFT)** | `~1.0 s` | **`< 1.0 s`** (cached turns: sub-second) |
+| **Memory Footprint** | `~114 GiB` | **`~105 GiB / 121.7 GiB`** (~14–16 GiB headroom) |
+| **Operating Temperature** | `~64°C` | **`~68–70°C @ 37–44W`** |
 
 ---
 
-## 🛠️ Step-by-Step Deployment Guide
+## Setup & Deployment
 
 ### Prerequisites
-* 1x **NVIDIA DGX Spark** (Grace Blackwell GB10, 128GB Unified LPDDR5x RAM).
-* Docker with NVIDIA Container Toolkit (`nvidia-container-toolkit`).
+* 1x **NVIDIA DGX Spark** (Grace Blackwell GB10, 128GB Unified Memory).
+* Docker & NVIDIA Container Toolkit installed.
 
 ---
 
-### Step 1: Clone and Compile Unsloth `llama.cpp` for Blackwell SM121a
+### 1. Compile `llama.cpp` for Blackwell SM121a
 ```bash
 git clone -b glm5next/upstream https://github.com/unslothai/llama.cpp.git llama.cpp-unsloth
 cd llama.cpp-unsloth
 
-# Build inside CUDA container targeting SM121a architecture
 docker run --rm --gpus all \
   -v $(pwd):/workspace -w /workspace \
   lmsysorg/sglang:latest \
@@ -66,37 +62,37 @@ docker run --rm --gpus all \
 
 ---
 
-### Step 2: Download Model Weights & Tokenizer
+### 2. Download Weights & Convert DFlash2
 ```bash
 mkdir -p ~/models
 
-# 1. Download GLM-5.3-Flash UD-IQ2_XXS (94.8 GB)
+# Download base model weights (UD-IQ2_XXS)
 huggingface-cli download unsloth/GLM-5.3-Flash-GGUF \
   --include "UD-IQ2_XXS/*" \
   --local-dir-use-symlinks False --max-workers 8
 
-# 2. Convert DFlash2 Draft Model to GGUF using the conversion script
+# Convert DFlash2 draft model to GGUF
 ./convert_dflash2.sh
 ```
 
 ---
 
-### Step 3: Launch the Production Serving Engine
+### 3. Start the Server
 ```bash
 ./launch.sh
 ```
 
-*The server will initialize on port 8000 and expose a full OpenAI-compatible API endpoint.*
+By default, the server listens on `http://0.0.0.0:8000` with an OpenAI-compatible API.
 
 ---
 
-## 🔌 OpenAI-Compatible API Usage
+## API Usage
 
-### Python Example
+### Python (`openai` library)
 ```python
-import openai
+from openai import OpenAI
 
-client = openai.OpenAI(
+client = OpenAI(
     base_url="http://localhost:8000/v1",
     api_key="local"
 )
@@ -104,8 +100,7 @@ client = openai.OpenAI(
 response = client.chat.completions.create(
     model="glm-5.3-flash",
     messages=[
-        {"role": "system", "content": "You are an expert software engineer."},
-        {"role": "user", "content": "Write an efficient Python implementation of a Thread-Safe Singleton."}
+        {"role": "user", "content": "Explain consistent hashing with a brief Python example."}
     ],
     temperature=1.0,
     stream=True
@@ -116,36 +111,35 @@ for chunk in response:
     print(content, end="", flush=True)
 ```
 
-### cURL Example
+### cURL
 ```bash
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer local" \
   -d '{
     "model": "glm-5.3-flash",
-    "messages": [{"role": "user", "content": "Explain Consistent Hashing in 3 sentences."}],
+    "messages": [{"role": "user", "content": "Hello!"}],
     "temperature": 1.0
   }'
 ```
 
 ---
 
-## 🧪 Live Telemetry Benchmark
+## Benchmarking
 
-To benchmark throughput and TTFT directly against your deployment:
+A simple benchmark script is included to test TTFT and generation throughput:
 ```bash
 python3 benchmark.py --host 127.0.0.1 --port 8000
 ```
 
 ---
 
-## 📜 Citation & Credits
-* **GLM-5.3-Flash:** Z.ai / Zhipu AI
-* **DFlash2 Model:** IncoAI (`incoai/GLM-5.3-Flash-DFlash2`)
-* **Inference Runtime:** Unsloth AI (`llama.cpp` `glm5next` branch)
-* **Recipe & Benchmarking:** [Bemler Labs](https://github.com/bemlerlabs)
+## Credits & References
+* [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) by Zhipu AI / Z.ai
+* [DFlash2 Draft Model](https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2) by IncoAI
+* [llama.cpp](https://github.com/unslothai/llama.cpp) Unsloth `glm5next` architecture implementation
 
 ---
 
-## 📄 License
-This repository is licensed under the [Apache 2.0 License](LICENSE).
+## License
+[Apache 2.0](LICENSE)
